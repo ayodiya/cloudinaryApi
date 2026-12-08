@@ -47,24 +47,48 @@ function parseCandidate (value) {
 }
 
 function collectItems (body = {}) {
+  if (typeof body === 'string') {
+    body = parseCandidate(body)
+  }
+
   if (Array.isArray(body)) return body
+  if (!body || typeof body !== 'object') return []
 
-  const raw =
-    body.files ??
-    body.taskAttachmentFile ??
-    body.taskAttachmentFiles ??
-    body.taskAttachmentFileList ??
-    body.task_attachment_file ??
-    body.task_attachment_files ??
-    body.taskAttachments ??
-    body.attachments ??
-    body.file
+  const normalizedEntries = new Map(
+    Object.entries(body).map(([key, value]) => [
+      key.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      value
+    ])
+  )
 
-  let items = parseCandidate(raw)
+  const keys = [
+    'files',
+    'taskAttachmentFile',
+    'taskAttachmentFiles',
+    'taskAttachmentFileList',
+    'taskAttachments',
+    'attachments',
+    'file'
+  ]
 
-  if (items !== undefined) {
-    if (!Array.isArray(items)) items = [items]
-    return items
+  let raw
+  for (const key of keys) {
+    const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '')
+    if (normalizedEntries.has(normalizedKey)) {
+      raw = normalizedEntries.get(normalizedKey)
+      break
+    }
+  }
+
+  if (raw !== undefined && raw !== null) {
+    let items = parseCandidate(raw)
+
+    if (typeof items === 'string') {
+      items = parseCandidate(items)
+    }
+
+    if (Array.isArray(items)) return items
+    if (items && typeof items === 'object') return [items]
   }
 
   if (
@@ -73,7 +97,8 @@ function collectItems (body = {}) {
     body.base64 ||
     body.data ||
     body.content ||
-    body.blobUrl
+    body.blobUrl ||
+    body.blob_url
   ) {
     return [body]
   }
