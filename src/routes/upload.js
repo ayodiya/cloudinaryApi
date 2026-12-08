@@ -47,6 +47,7 @@ function parseCandidate (value) {
 }
 
 function collectItems (body = {}) {
+  console.log('body', body)
   const raw =
     body.files ?? body.taskAttachmentFile ?? body.attachments ?? body.file
 
@@ -182,6 +183,7 @@ async function processUpload (req) {
     return results
   }
 
+  console.log('request body', req.body)
   const items = collectItems(req.body)
   if (items.length === 0) {
     throw httpError(
