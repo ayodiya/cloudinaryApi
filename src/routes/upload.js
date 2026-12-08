@@ -47,9 +47,18 @@ function parseCandidate (value) {
 }
 
 function collectItems (body = {}) {
-  console.log('body', body)
+  if (Array.isArray(body)) return body
+
   const raw =
-    body.files ?? body.taskAttachmentFile ?? body.attachments ?? body.file
+    body.files ??
+    body.taskAttachmentFile ??
+    body.taskAttachmentFiles ??
+    body.taskAttachmentFileList ??
+    body.task_attachment_file ??
+    body.task_attachment_files ??
+    body.taskAttachments ??
+    body.attachments ??
+    body.file
 
   let items = parseCandidate(raw)
 
@@ -73,25 +82,45 @@ function collectItems (body = {}) {
 }
 
 function decodeBase64Input (input, declaredMimeType) {
-  let mimeType = declaredMimeType
-  let content = input
+  let mimeType = asString(declaredMimeType)
+  let content = asString(input)
 
-  const dataUri = /^data:([^;,]*)(;base64)?,([\s\S]*)$/i.exec(input)
-  if (dataUri) {
-    if (!mimeType && dataUri[1]) mimeType = dataUri[1]
+  if (/^data:/i.test(content)) {
+    const commaIndex = content.indexOf(',')
+    if (commaIndex === -1) {
+      throw httpError(400, 'Invalid data URL: missing comma separator.')
+    }
 
-    if (dataUri[2]) {
-      return { buffer: Buffer.from(dataUri[3], 'base64'), mimetype: mimeType }
+    const metadata = content.slice(5, commaIndex)
+    const data = content.slice(commaIndex + 1)
+    const metadataParts = metadata.split(';')
+    if (!mimeType && metadataParts[0]) mimeType = metadataParts[0]
+
+    if (metadataParts.slice(1).some(part => part.toLowerCase() === 'base64')) {
+      const normalized = data.replace(/\s/g, '')
+      if (!normalized || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) {
+        throw httpError(400, 'The base64 payload is not valid.')
+      }
+      const buffer = Buffer.from(normalized, 'base64')
+      if (buffer.length === 0) {
+        throw httpError(400, 'The base64 payload is empty.')
+      }
+      return { buffer, mimetype: mimeType }
     }
 
     return {
-      buffer: Buffer.from(decodeURIComponent(dataUri[3]), 'utf8'),
+      buffer: Buffer.from(decodeURIComponent(data), 'utf8'),
       mimetype: mimeType
     }
   }
 
+  const normalized = content.replace(/\s/g, '')
+  if (!normalized || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) {
+    throw httpError(400, 'The base64 payload is not valid.')
+  }
+
   return {
-    buffer: Buffer.from(String(content).replace(/\s/g, ''), 'base64'),
+    buffer: Buffer.from(normalized, 'base64'),
     mimetype: mimeType
   }
 }
@@ -183,7 +212,6 @@ async function processUpload (req) {
     return results
   }
 
-  console.log('request body', req.body)
   const items = collectItems(req.body)
   if (items.length === 0) {
     throw httpError(
