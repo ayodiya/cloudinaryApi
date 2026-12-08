@@ -1,0 +1,22 @@
+{
+  "name": "cloudinary-upload-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Express API that uploads attachments to Cloudinary and returns name, type and URL.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cloudinary": "^2.11.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mime-types": "^3.0.2",
+    "multer": "^2.5.0"
+  }
+}
