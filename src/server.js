@@ -21,6 +21,24 @@ app.use(cors(corsOrigins.length > 0 ? { origin: corsOrigins } : undefined));
 app.use(express.json({ limit: jsonLimit }));
 app.use(express.urlencoded({ extended: true, limit: jsonLimit }));
 
+// Tolerate clients that send a JSON body with a `text/plain` content type,
+// which is what `fetch(url, { method: 'POST', body: JSON.stringify(...) })`
+// does when no Content-Type header is set.
+app.use(express.text({ type: 'text/plain', limit: jsonLimit }));
+app.use((req, res, next) => {
+  if (typeof req.body === 'string') {
+    const trimmed = req.body.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        req.body = JSON.parse(trimmed);
+      } catch {
+        // Leave the raw string in place; the route will explain what is missing.
+      }
+    }
+  }
+  next();
+});
+
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -79,6 +97,9 @@ app.use((err, req, res, next) => {
   } else if (err.type === 'entity.too.large') {
     status = 413;
     message = 'Request body is too large.';
+  } else if (err.type === 'entity.parse.failed') {
+    status = 400;
+    message = 'Request body is not valid JSON. Send a valid JSON body with Content-Type: application/json.';
   } else if (err.http_code) {
     // Cloudinary API error
     status = 502;

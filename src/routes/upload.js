@@ -88,7 +88,13 @@ function collectItems (body = {}) {
     }
 
     if (Array.isArray(items)) return items
-    if (items && typeof items === 'object') return [items]
+    if (items && typeof items === 'object') {
+      // A single JSON string field can hold the real JSON object, e.g. a form
+      // field "taskAttachmentFile" whose value is "{...}" or an extra wrapper.
+      const nested = collectItems(items)
+      if (nested.length > 0) return nested
+      return [items]
+    }
   }
 
   if (
@@ -241,7 +247,9 @@ async function processUpload (req) {
   if (items.length === 0) {
     throw httpError(
       400,
-      'No files provided. Send multipart/form-data files, or JSON with url/base64/dataUrl.'
+      'No files provided. Send JSON with Content-Type: application/json ' +
+        '(a "files", "taskAttachmentFile", "attachments" or "file" array), ' +
+        'or multipart/form-data files.'
     )
   }
 
